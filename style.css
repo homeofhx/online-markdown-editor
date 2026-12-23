@@ -1048,3 +1048,221 @@ input:focus {
     font-size: 0.8em;
     color: #6D2323;
 }
+
+@media (prefers-color-scheme: dark) {
+    html,
+    body {
+        color-scheme: dark;
+        color: #E6E8ED;
+        background-color: #17191F;
+    }
+
+    html,
+    .pane,
+    #markdown-input,
+    #preview-content,
+    #custom-css-input {
+        scrollbar-color: #D66A70 #252932;
+    }
+
+    ::-webkit-scrollbar-thumb,
+    .pane::-webkit-scrollbar-thumb,
+    #markdown-input::-webkit-scrollbar-thumb,
+    #preview-content::-webkit-scrollbar-thumb,
+    #custom-css-input::-webkit-scrollbar-thumb {
+        background-color: #D66A70;
+    }
+
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner,
+    .pane::-webkit-scrollbar-track,
+    #markdown-input::-webkit-scrollbar-track,
+    #preview-content::-webkit-scrollbar-track,
+    #custom-css-input::-webkit-scrollbar-track {
+        background-color: #17191F;
+    }
+
+    .toolbar,
+    .mobile-menu {
+        background-color: #252932;
+        border-color: #3B414D;
+    }
+
+    .toolbar label,
+    .mobile-menu-section label,
+    .autosave-indicator,
+    .toolbar-info {
+        color: #E6A0A3;
+    }
+
+    .toolbar button,
+    .toolbar .button-group button,
+    .mobile-toggle-buttons button,
+    .mobile-menu-section button {
+        background-color: #A9434C;
+    }
+
+    .toolbar button:hover,
+    .toolbar .button-group button:hover,
+    .toolbar .button-group button.active,
+    .mobile-toggle-buttons button.active,
+    .mobile-menu-section button:hover,
+    .mobile-menu-section button.active,
+    .mobile-menu-section .button-group button.active {
+        background-color: #7F3039;
+    }
+
+    .toolbar .button-group,
+    .toolbar .button-group button,
+    .mobile-menu-section .button-group,
+    .mobile-menu-section .button-group button {
+        border-color: #A9434C;
+    }
+
+    .toolbar .dropdown-content {
+        background-color: #252932;
+    }
+
+    .toolbar .dropdown-content button {
+        color: #E6E8ED;
+        background-color: #252932;
+    }
+
+    .toolbar .dropdown-content button:hover {
+        color: #F08B91;
+        background-color: #343944;
+    }
+
+    #editor-pane,
+    #preview-pane {
+        background-color: #20232B;
+        color: #E6E8ED;
+    }
+
+    #editor-pane {
+        border-color: #3B414D;
+    }
+
+    #markdown-input {
+        color: #E6E8ED;
+    }
+
+    #custom-css-container {
+        background-color: rgba(37, 41, 50, 0.97);
+        border-color: #3B414D;
+    }
+
+    #custom-css-container h4 {
+        color: #F0B0B3;
+        background-color: #343944;
+        border-color: #3B414D;
+    }
+
+    #custom-css-input {
+        color: #E6E8ED;
+        background-color: #1B1E25;
+    }
+
+    #custom-css-controls {
+        background-color: #252932;
+        border-color: #3B414D;
+    }
+
+    #preview-content h1,
+    #preview-content h2,
+    #preview-content h3,
+    #preview-content h4,
+    #preview-content h5,
+    #preview-content h6 {
+        color: #E6E8ED;
+        border-color: #3B414D;
+    }
+
+    #preview-content p code,
+    #preview-content li code,
+    #preview-content td code,
+    #preview-content h1 code,
+    #preview-content h2 code,
+    #preview-content h3 code,
+    #preview-content h4 code,
+    #preview-content h5 code,
+    #preview-content h6 code,
+    #preview-content a code,
+    #preview-content em code,
+    #preview-content strong code,
+    #preview-content blockquote code {
+        color: #F08B91;
+        background-color: #303540;
+    }
+
+    #preview-content :not(pre) > code {
+        color: #F08B91 !important;
+        background-color: #303540;
+    }
+
+    #preview-content pre,
+    #preview-content th {
+        background-color: #1B1E25;
+    }
+
+    #preview-content pre,
+    #preview-content table,
+    #preview-content th,
+    #preview-content td {
+        border-color: #3B414D;
+    }
+
+    #preview-content blockquote {
+        color: #B8BFCC;
+        border-color: #555D6B;
+    }
+
+    #preview-content a,
+    #preview-content .footnote-ref a,
+    #preview-content .footnote-backref {
+        color: #8AB4F8;
+    }
+
+    #preview-content tr:nth-child(even) {
+        background-color: rgba(255, 255, 255, 0.04);
+    }
+
+    #preview-content hr,
+    #preview-content .footnotes {
+        border-color: #3B414D;
+    }
+
+    #preview-content .footnotes {
+        color: #C4C9D2;
+    }
+
+    #preview-content .mermaid {
+        background-color: #252932;
+        border-color: #3B414D;
+    }
+
+    #preview-content .mermaid-error {
+        color: #FF9A9A;
+        background-color: #3A2429;
+        border-color: #A9434C;
+    }
+
+    .source-code-link {
+        color: #F08B91;
+    }
+
+    .autosave-indicator {
+        background-color: #303540;
+    }
+
+    button:focus,
+    textarea:focus,
+    input:focus {
+        outline-color: #F08B91;
+    }
+
+    #btn-download-pdf:disabled,
+    #btn-download-pdf-mobile:disabled {
+        background-color: #555D6B;
+    }
+}

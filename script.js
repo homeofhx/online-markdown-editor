@@ -72,6 +72,7 @@ const Editor = {
         this.createBufferElement();
         this.setupMarkdownRenderers();
         this.InitializeMermaid();
+        this.setupColorSchemeListener();
         this.debouncedUpdate = debounce(this.UpdatePreview.bind(this), this.config.debounceDelay);
         this.setupEventListeners();
         this.initializeResponsiveUI();
@@ -305,7 +306,7 @@ const Editor = {
             try {
                 mermaid.initialize({
                     startOnLoad: false,
-                    theme: 'default',
+                    theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default',
                     securityLevel: 'loose',
                     fontFamily: 'sans-serif',
                     logLevel: 'fatal',
@@ -315,6 +316,13 @@ const Editor = {
                 console.error("Failed to initialize Mermaid:", e);
             }
         }
+    },
+
+    setupColorSchemeListener: function () {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+            this.InitializeMermaid();
+            this.UpdatePreview(true);
+        });
     },
 
     UpdatePreview: function (force = false) {
