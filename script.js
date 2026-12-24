@@ -20,7 +20,6 @@ const Editor = {
     state: {
         currentMathEngine: 'katex',
         currentMarkdownEngine: 'markdown-it',
-        customCssVisible: false,
         lastText: '',
         lastRenderedHTML: '',
         mathJaxRunning: false,
@@ -40,6 +39,7 @@ const Editor = {
     },
     elements: {
         textarea: null,
+        editorTools: null,
         previewContent: null,
         previewPane: null,
         toolbar: null,
@@ -51,16 +51,17 @@ const Editor = {
         downloadPdfBtn: null,
         downloadMdBtn: null,
         downloadTxtBtn: null,
-        toggleCssBtn: null,
-        customCssContainer: null,
         customCssInput: null,
         applyCssBtn: null,
-        closeCssBtn: null,
         customStyleTag: null,
         buffer: null,
         showEditorBtn: null,
         showPreviewBtn: null,
         autosaveIndicator: null,
+        settingsBtn: null,
+        settingsPopup: null,
+        appearanceSelector: null,
+        darkThemeStylesheet: null,
     },
     markdownItInstance: null,
     markedInstance: null,
@@ -77,6 +78,9 @@ const Editor = {
         this.setupEventListeners();
         this.initializeResponsiveUI();
         this.setupAutosave();
+        this.initializeSettings();
+        this.LoadCustomCSS();
+        this.setupPaneResizer();
         this.LoadFromLocalStorage();
         this.state.lastText = this.elements.textarea.value;
 
@@ -90,6 +94,7 @@ const Editor = {
 
     getElements: function () {
         this.elements.textarea = document.getElementById("markdown-input");
+        this.elements.editorTools = document.getElementById("editor-tools");
         this.elements.previewContent = document.getElementById("preview-content");
         this.elements.previewPane = document.getElementById("preview-pane");
         this.elements.toolbar = document.querySelector(".toolbar");
@@ -101,15 +106,16 @@ const Editor = {
         this.elements.downloadPdfBtn = document.getElementById("btn-download-pdf");
         this.elements.downloadMdBtn = document.getElementById("btn-download-md");
         this.elements.downloadTxtBtn = document.getElementById("btn-download-txt");
-        this.elements.toggleCssBtn = document.getElementById("btn-toggle-css");
-        this.elements.customCssContainer = document.getElementById("custom-css-container");
         this.elements.customCssInput = document.getElementById("custom-css-input");
         this.elements.applyCssBtn = document.getElementById("btn-apply-css");
-        this.elements.closeCssBtn = document.getElementById("btn-close-css");
         this.elements.customStyleTag = document.getElementById("custom-styles-output");
         this.elements.showEditorBtn = document.getElementById("btn-show-editor");
         this.elements.showPreviewBtn = document.getElementById("btn-show-preview");
         this.elements.autosaveIndicator = document.getElementById("autosave-indicator");
+        this.elements.settingsBtn = document.getElementById("btn-settings");
+        this.elements.settingsPopup = document.getElementById("settings-popup");
+        this.elements.appearanceSelector = document.getElementById("appearance-selector");
+        this.elements.darkThemeStylesheet = document.getElementById("dark-theme-stylesheet");
 
         if (!this.elements.textarea || !this.elements.previewContent || !this.elements.previewPane) {
             console.error("Critical elements not found. Aborting initialization.");
@@ -217,6 +223,14 @@ const Editor = {
             setTimeout(() => this.UpdatePreview(true), 0);
         });
 
+        this.elements.editorTools.addEventListener('mousedown', event => {
+            if (event.target.closest('[data-editor-tool]')) event.preventDefault();
+        });
+        this.elements.editorTools.addEventListener('click', event => {
+            const button = event.target.closest('[data-editor-tool]');
+            if (button) this.ApplyEditorTool(button.dataset.editorTool);
+        });
+
         this.elements.markdownItBtn.addEventListener('click', () => this.SetMarkdownEngine('markdown-it'));
         this.elements.markedBtn.addEventListener('click', () => this.SetMarkdownEngine('marked'));
         this.elements.mathJaxBtn.addEventListener('click', () => this.SetMathEngine('mathjax'));
@@ -224,9 +238,143 @@ const Editor = {
         this.elements.downloadPdfBtn.addEventListener('click', () => this.DownloadAs('pdf'));
         this.elements.downloadMdBtn.addEventListener('click', () => this.DownloadAs('md'));
         this.elements.downloadTxtBtn.addEventListener('click', () => this.DownloadAs('txt'));
-        this.elements.toggleCssBtn.addEventListener('click', this.ToggleCustomCSS.bind(this));
         this.elements.applyCssBtn.addEventListener('click', this.ApplyCustomCSS.bind(this));
-        this.elements.closeCssBtn.addEventListener('click', this.ToggleCustomCSS.bind(this));
+        this.elements.appearanceSelector.addEventListener('click', event => {
+            const button = event.target.closest('[data-appearance]');
+            if (button) this.SetAppearance(button.dataset.appearance);
+        });
+        this.setupSettingsPopup();
+    },
+
+    ApplyEditorTool: function (tool) {
+        const textarea = this.elements.textarea;
+        const value = textarea.value;
+        const selectionStart = textarea.selectionStart;
+        const selectionEnd = textarea.selectionEnd;
+        const selectedText = value.slice(selectionStart, selectionEnd);
+
+        if (tool === 'undo' || tool === 'redo') {
+            textarea.focus();
+            document.execCommand(tool);
+            return;
+        }
+
+        let replacement;
+        let selectStart;
+        let selectEnd;
+        const wrapSelection = (before, after, placeholder) => {
+            const content = selectedText || placeholder;
+            replacement = `${before}${content}${after}`;
+            selectStart = before.length;
+            selectEnd = selectStart + content.length;
+        };
+        const prefixLines = prefix => {
+            const lineStart = value.lastIndexOf('\n', selectionStart - 1) + 1;
+            const lineSearchFrom = Math.max(selectionStart, selectionEnd - 1);
+            const newlineAt = value.indexOf('\n', lineSearchFrom);
+            const lineEnd = newlineAt === -1 ? value.length : newlineAt;
+            replaceEnd = lineEnd;
+            const lines = value.slice(lineStart, lineEnd);
+            replacement = lines.split('\n').map(line => `${prefix}${line}`).join('\n');
+
+            if (selectionStart === selectionEnd) {
+                selectStart = selectEnd = prefix.length;
+            } else {
+                selectStart = prefix.length;
+                selectEnd = replacement.length;
+            }
+            return lineStart;
+        };
+
+        let replaceStart = selectionStart;
+        let replaceEnd = selectionEnd;
+
+        switch (tool) {
+            case 'bold':
+                wrapSelection('**', '**', 'bold text');
+                break;
+            case 'italic':
+                wrapSelection('*', '*', 'italic text');
+                break;
+            case 'strike':
+                wrapSelection('~~', '~~', 'strikethrough text');
+                break;
+            case 'inline-code':
+                wrapSelection('`', '`', 'code');
+                break;
+            case 'block-code':
+                wrapSelection('```\n', '\n```', 'code');
+                break;
+            case 'quote':
+                replaceStart = prefixLines('> ');
+                break;
+            case 'unordered-list':
+                replaceStart = prefixLines('- ');
+                break;
+            case 'ordered-list':
+                replaceStart = prefixLines('1. ');
+                break;
+            case 'check-list':
+                replaceStart = prefixLines('- [ ] ');
+                break;
+            case 'heading-1':
+            case 'heading-2':
+            case 'heading-3':
+            case 'heading-4':
+            case 'heading-5':
+            case 'heading-6':
+                replaceStart = prefixLines(`${'#'.repeat(Number(tool.slice(-1)))} `);
+                break;
+            case 'link':
+            case 'reference-link': {
+                const text = selectedText || 'link text';
+                const reference = tool === 'reference-link';
+                const leadingNewline = reference && selectionStart > 0 && value[selectionStart - 1] !== '\n'
+                    ? '\n'
+                    : '';
+                const before = `${leadingNewline}[${text}]${reference ? '[reference]' : '('}`;
+                const after = reference ? '\n\n[reference]: URL\n' : 'URL)';
+                replacement = `${before}${after}`;
+                selectStart = leadingNewline.length + 1;
+                selectEnd = selectStart + text.length;
+                replaceEnd = selectionEnd;
+                break;
+            }
+            case 'image': {
+                const altText = selectedText || 'alt text';
+                replacement = `![${altText}](URL)`;
+                selectStart = 2;
+                selectEnd = selectStart + altText.length;
+                break;
+            }
+            case 'table': {
+                const table = [
+                    '| Header 1 | Header 2 | Header 3 |',
+                    '| --- | --- | --- |',
+                    '| Cell | Cell | Cell |',
+                    '| Cell | Cell | Cell |',
+                    '| Cell | Cell | Cell |',
+                ].join('\n');
+                replacement = `${selectionStart > 0 && value[selectionStart - 1] !== '\n' ? '\n' : ''}${table}\n`;
+                selectStart = replacement.indexOf('Header 1');
+                selectEnd = selectStart + 'Header 1'.length;
+                break;
+            }
+            case 'horizontal-rule':
+                replacement = `${selectionStart > 0 && value[selectionStart - 1] !== '\n' ? '\n' : ''}---\n`;
+                selectStart = selectEnd = replacement.length;
+                break;
+            default:
+                return;
+        }
+
+        textarea.focus();
+        const inserted = document.execCommand('insertText', false, replacement);
+        if (!inserted) {
+            textarea.setRangeText(replacement, replaceStart, replaceEnd, 'end');
+            textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        textarea.setSelectionRange(replaceStart + selectStart, replaceStart + selectEnd);
     },
 
     initializeResponsiveUI: function () {
@@ -238,7 +386,107 @@ const Editor = {
             this.elements.showPreviewBtn.addEventListener('click', () => this.SetMobilePane('preview'));
         }
 
-        this.ConnectMobileMenuButtons();
+    },
+
+    initializeSettings: function () {
+        let appearance = 'system';
+        try {
+            appearance = localStorage.getItem('markdownEditorAppearance') || appearance;
+        } catch (err) {
+            console.error("Error loading appearance setting:", err);
+        }
+        if (!['system', 'light', 'dark'].includes(appearance)) appearance = 'system';
+        this.SetAppearance(appearance);
+    },
+
+    SetAppearance: function (appearance) {
+        this.elements.appearanceSelector.querySelectorAll('[data-appearance]').forEach(button => {
+            button.classList.toggle('active', button.dataset.appearance === appearance);
+        });
+        this.elements.darkThemeStylesheet.media = appearance === 'dark'
+            ? 'all'
+            : appearance === 'light' ? 'not all' : '(prefers-color-scheme: dark)';
+        document.documentElement.style.colorScheme = appearance === 'system' ? '' : appearance;
+        try {
+            localStorage.setItem('markdownEditorAppearance', appearance);
+        } catch (err) {
+            console.error("Error saving appearance setting:", err);
+        }
+        this.InitializeMermaid();
+        this.UpdatePreview(true);
+    },
+
+    setupSettingsPopup: function () {
+        const closePopup = () => {
+            this.elements.settingsPopup.hidden = true;
+            this.elements.settingsBtn.setAttribute('aria-expanded', 'false');
+        };
+        this.elements.settingsBtn.addEventListener('click', () => {
+            const isOpen = !this.elements.settingsPopup.hidden;
+            this.elements.settingsPopup.hidden = isOpen;
+            this.elements.settingsBtn.setAttribute('aria-expanded', String(!isOpen));
+        });
+        document.addEventListener('click', event => {
+            if (!this.elements.settingsPopup.contains(event.target) &&
+                !this.elements.settingsBtn.contains(event.target)) closePopup();
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') closePopup();
+        });
+    },
+
+    setupPaneResizer: function () {
+        const resizer = document.getElementById('pane-resizer');
+        const container = document.querySelector('.container');
+        let dragging = false;
+        let editorWidthPercent = 50;
+
+        const setEditorWidth = width => {
+            editorWidthPercent = Math.max(25, Math.min(75, width));
+            const availableWidth = container.clientWidth - resizer.offsetWidth;
+            container.style.setProperty('--editor-width', `${availableWidth * editorWidthPercent / 100}px`);
+            resizer.setAttribute('aria-valuenow', String(Math.round(editorWidthPercent)));
+        };
+        const setWidthFromPointer = clientX => {
+            const bounds = container.getBoundingClientRect();
+            const availableWidth = bounds.width - resizer.offsetWidth;
+            setEditorWidth(((clientX - bounds.left - resizer.offsetWidth / 2) / availableWidth) * 100);
+        };
+
+        resizer.addEventListener('pointerdown', event => {
+            if (this.state.isMobileView) return;
+            dragging = true;
+            resizer.setPointerCapture(event.pointerId);
+            event.preventDefault();
+        });
+        resizer.addEventListener('pointermove', event => {
+            if (dragging) setWidthFromPointer(event.clientX);
+        });
+        resizer.addEventListener('pointerup', () => { dragging = false; });
+        resizer.addEventListener('pointercancel', () => { dragging = false; });
+        resizer.addEventListener('keydown', event => {
+            if (this.state.isMobileView) return;
+            if (event.key === 'ArrowLeft') setEditorWidth(editorWidthPercent - 2);
+            else if (event.key === 'ArrowRight') setEditorWidth(editorWidthPercent + 2);
+            else if (event.key === 'Home') setEditorWidth(25);
+            else if (event.key === 'End') setEditorWidth(75);
+            else return;
+            event.preventDefault();
+        });
+        window.addEventListener('resize', () => {
+            if (!this.state.isMobileView) setEditorWidth(editorWidthPercent);
+        });
+        setEditorWidth(editorWidthPercent);
+    },
+
+    LoadCustomCSS: function () {
+        try {
+            const savedCSS = localStorage.getItem('markdownEditorCustomCSS') || '';
+            this.elements.customCssInput.value = savedCSS;
+            this.elements.customStyleTag.textContent = savedCSS;
+        } catch (err) {
+            console.error("Error loading custom CSS:", err);
+        }
     },
 
     setupAutosave: function () {
@@ -306,7 +554,9 @@ const Editor = {
             try {
                 mermaid.initialize({
                     startOnLoad: false,
-                    theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default',
+                    theme: this.elements.appearanceSelector?.querySelector('.active')?.dataset.appearance === 'dark' ||
+                        (this.elements.appearanceSelector?.querySelector('.active')?.dataset.appearance === 'system' &&
+                            window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'default',
                     securityLevel: 'loose',
                     fontFamily: 'sans-serif',
                     logLevel: 'fatal',
@@ -320,6 +570,7 @@ const Editor = {
 
     setupColorSchemeListener: function () {
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+            if (this.elements.appearanceSelector.querySelector('.active')?.dataset.appearance !== 'system') return;
             this.InitializeMermaid();
             this.UpdatePreview(true);
         });
@@ -563,15 +814,6 @@ const Editor = {
             this.state.currentMarkdownEngine = engine;
             this.elements.markdownItBtn.classList.toggle('active', engine === 'markdown-it');
             this.elements.markedBtn.classList.toggle('active', engine === 'marked');
-            
-            // Update mobile buttons
-            const mobileMarkdownItBtn = document.getElementById('btn-markdown-it-mobile');
-            const mobileMarkedBtn = document.getElementById('btn-marked-mobile');
-            if (mobileMarkdownItBtn && mobileMarkedBtn) {
-                mobileMarkdownItBtn.classList.toggle('active', engine === 'markdown-it');
-                mobileMarkedBtn.classList.toggle('active', engine === 'marked');
-            }
-            
             this.state.lastText = '';
             this.UpdatePreview();
         }
@@ -582,42 +824,14 @@ const Editor = {
             this.state.currentMathEngine = engine;
             this.elements.mathJaxBtn.classList.toggle('active', engine === 'mathjax');
             this.elements.kaTeXBtn.classList.toggle('active', engine === 'katex');
-            
-            // Update mobile buttons
-            const mobileMathJaxBtn = document.getElementById('btn-mathjax-mobile');
-            const mobileKaTeXBtn = document.getElementById('btn-katex-mobile');
-            if (mobileMathJaxBtn && mobileKaTeXBtn) {
-                mobileMathJaxBtn.classList.toggle('active', engine === 'mathjax');
-                mobileKaTeXBtn.classList.toggle('active', engine === 'katex');
-            }
-            
             this.state.lastText = '';
             this.UpdatePreview();
         }
     },
 
-    ToggleCustomCSS: function () {
-        this.state.customCssVisible = !this.state.customCssVisible;
-        this.elements.customCssContainer.style.display = this.state.customCssVisible ? 'flex' : 'none';
-        this.elements.toggleCssBtn.textContent = this.state.customCssVisible ? 'Hide CSS' : 'Custom CSS';
-
-        if (this.state.customCssVisible) {
-            try {
-                const savedCSS = localStorage.getItem('markdownEditorCustomCSS');
-                if (savedCSS && this.elements.customCssInput.value === '') {
-                    this.elements.customCssInput.value = savedCSS;
-                    this.elements.customStyleTag.innerHTML = savedCSS;
-                }
-            } catch (err) {
-                console.error("Error loading custom CSS:", err);
-            }
-            this.elements.customCssInput.focus();
-        }
-    },
-
     ApplyCustomCSS: function () {
         const css = this.elements.customCssInput.value;
-        this.elements.customStyleTag.innerHTML = css;
+        this.elements.customStyleTag.textContent = css;
         try {
             localStorage.setItem('markdownEditorCustomCSS', css);
         } catch (err) {
@@ -837,81 +1051,6 @@ const Editor = {
         } catch (e) {
             console.error("Error unescaping HTML:", e);
             return str;
-        }
-    },
-
-    ConnectMobileMenuButtons: function () {
-        const mobileButtons = {
-            markdownIt: document.getElementById('btn-markdown-it-mobile'),
-            marked: document.getElementById('btn-marked-mobile'),
-            mathjax: document.getElementById('btn-mathjax-mobile'),
-            katex: document.getElementById('btn-katex-mobile'),
-            downloadPdf: document.getElementById('btn-download-pdf-mobile'),
-            downloadMd: document.getElementById('btn-download-md-mobile'),
-            downloadTxt: document.getElementById('btn-download-txt-mobile'),
-            toggleCss: document.getElementById('btn-toggle-css-mobile'),
-        };
-
-        const mobileMenu = document.getElementById('mobile-menu');
-        const hamburgerBtn = document.getElementById('mobile-hamburger');
-
-        const closeMenu = () => {
-            if (mobileMenu && hamburgerBtn) {
-                mobileMenu.classList.remove('open');
-                hamburgerBtn.classList.remove('active');
-            }
-        };
-
-        if (mobileButtons.markdownIt && mobileButtons.marked) {
-            mobileButtons.markdownIt.addEventListener('click', () => {
-                this.SetMarkdownEngine('markdown-it');
-                closeMenu();
-            });
-
-            mobileButtons.marked.addEventListener('click', () => {
-                this.SetMarkdownEngine('marked');
-                closeMenu();
-            });
-        }
-
-        if (mobileButtons.mathjax && mobileButtons.katex) {
-            mobileButtons.mathjax.addEventListener('click', () => {
-                this.SetMathEngine('mathjax');
-                closeMenu();
-            });
-
-            mobileButtons.katex.addEventListener('click', () => {
-                this.SetMathEngine('katex');
-                closeMenu();
-            });
-        }
-
-        if (mobileButtons.downloadPdf) {
-            mobileButtons.downloadPdf.addEventListener('click', () => {
-                this.DownloadAs('pdf');
-                closeMenu();
-            });
-        }
-
-        if (mobileButtons.downloadMd) {
-            mobileButtons.downloadMd.addEventListener('click', () => {
-                this.DownloadAs('md');
-                closeMenu();
-            });
-        }
-
-        if (mobileButtons.downloadTxt) {
-            mobileButtons.downloadTxt.addEventListener('click', () => {
-                this.DownloadAs('txt');
-                closeMenu();
-            });
-        }
-
-        if (mobileButtons.toggleCss) {
-            mobileButtons.toggleCss.addEventListener('click', () => {
-                this.ToggleCustomCSS();
-                closeMenu();
-            });
         }
     },
 
